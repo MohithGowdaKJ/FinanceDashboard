@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MyFinance - v1.0</title>
+    <style>
+        :root { 
+           --p: #4f46e5; --bg: #f3f4f6; --white: #fff; --red: #ef4444; --green: #10b981;
+        }
+        
+        body { 
+           margin:0; font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: #333; 
+        }
+        
+        .wrapper { 
+            max-width: 1100px; margin: 2rem auto; padding: 0 1rem; 
+        }
+        
+        nav { 
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; 
+        }
+        
+        .role-pill { 
+            font-size: 12px; padding: 4px 10px; background: #ddd; border-radius: 20px; font-weight: bold; 
+        }
+        
+        .grid-3 { 
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; margin-bottom: 2rem; 
+        }
+        
+        .stat-card { 
+            background: var(--white); padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+        }
+        
+        .stat-card span { 
+            color: #666; font-size: 14px; display: block; margin-bottom: 5px; 
+        }
+        
+        .stat-card h2 { 
+            margin: 0; font-size: 24px; 
+        }
+
+        .main-box { 
+            background: var(--white); padding: 1.5rem; border-radius: 8px; border: 1px solid #e5e7eb; 
+        }
+        
+        .top-row { 
+            display: flex; justify-content: space-between; margin-bottom: 1rem; align-items: center; 
+        }
+        
+        table { 
+            width: 100%; border-collapse: collapse; margin-top: 10px; 
+        }
+        
+        th { 
+            text-align: left; padding: 12px; border-bottom: 2px solid #eee; font-size: 13px; color: #777; 
+        }
+        
+        td { 
+            padding: 12px; border-bottom: 1px solid #f9f9f9; font-size: 14px; 
+        }
+
+        .btn { 
+            padding: 8px 16px; border-radius: 5px; border: none; cursor: pointer; font-weight: 500; 
+        }
+        
+        .btn-add { 
+            background: var(--p); color: white; 
+        }
+        
+        .search-in { 
+            border: 1px solid #ccc; padding: 7px; border-radius: 4px; width: 200px; 
+        }
+
+        .chart-area { 
+            height: 150px; background: #f9fafb; border: 1px dashed #ccc; display: flex; align-items: flex-end; gap: 5px; padding: 10px; 
+        }
+        
+        .bar { 
+            background: var(--p); flex: 1; min-width: 20px; transition: height 0.3s; 
+        }
+
+        .admin-ctrl { 
+            display: none; 
+        }
+        
+        body.is-admin .admin-ctrl { 
+            display: inline-block; 
+        }
+        
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <nav>
+        <div>
+            <h1 style="margin:0">Dashboard</h1>
+            <span class="role-pill" id="roleText">Viewer Mode</span>
+        </div>
+        <div style="display:flex; gap:10px">
+            <select id="switchRole" onchange="toggleRole(this.value)">
+                <option value="viewer">Viewer</option>
+                <option value="admin">Administrator</option>
+            </select>
+            <button class="btn btn-add admin-ctrl" onclick="addNew()">+ New Entry</button>
+        </div>
+    </nav>
+
+    <div class="grid-3">
+        <div class="stat-card"><span>Available Balance</span><h2 id="bal">$0.00</h2></div>
+        <div class="stat-card"><span>Monthly In</span><h2 id="inc" style="color:var(--green)">$0.00</h2></div>
+        <div class="stat-card"><span>Monthly Out</span><h2 id="exp" style="color:var(--red)">$0.00</h2></div>
+    </div>
+
+    <div class="grid-3" style="grid-template-columns: 2fr 1fr;">
+        <div class="stat-card">
+            <h3>Weekly Activity</h3>
+            <div class="chart-area" id="bars"></div>
+        </div>
+        <div class="stat-card">
+            <h3>Quick Insights</h3>
+            <p id="insightTxt" style="font-size:14px; color:#555; line-height:1.6;"></p>
+        </div>
+    </div>
+
+    <div class="main-box">
+        <div class="top-row">
+            <h3>Recent History</h3>
+            <input type="text" id="findTx" class="search-in" placeholder="Filter by name..." onkeyup="refreshUI()">
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Label</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th class="admin-ctrl">Op</th>
+                </tr>
+            </thead>
+            <tbody id="txList"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let db = [
+        { id: 101, d: '2026-03-28', n: 'Client Payout', cat: 'Work', amt: 2400, type: 'in' },
+        { id: 102, d: '2026-03-30', n: 'Grocery Store', cat: 'Food', amt: 85, type: 'out' },
+        { id: 103, d: '2026-04-01', n: 'Monthly Rent', cat: 'Housing', amt: 1100, type: 'out' },
+        { id: 104, d: '2026-04-03', n: 'Starbucks', cat: 'Food', amt: 12, type: 'out' },
+        { id: 105, d: '2026-04-04', n: 'Stocks Div', cat: 'Invest', amt: 310, type: 'in' }
+    ];
+
+    function toggleRole(val) {
+        document.body.className = val === 'admin' ? 'is-admin' : '';
+        document.getElementById('roleText').innerText = val.toUpperCase() + ' MODE';
+    }
+
+    function refreshUI() {
+        const query = document.getElementById('findTx').value.toLowerCase();
+        const list = document.getElementById('txList');
+        let html = '';
+        
+        let totalIn = 0, totalOut = 0;
+
+        db.forEach(t => {
+            if(t.type === 'in') totalIn += t.amt;
+            else totalOut += t.amt;
+
+            if(t.n.toLowerCase().includes(query)) {
+                html += `
+                <tr>
+                    <td>${t.d}</td>
+                    <td><strong>${t.n}</strong></td>
+                    <td>${t.cat}</td>
+                    <td style="color:${t.type === 'in' ? 'var(--green)' : 'var(--red)'}">
+                        ${t.type === 'in' ? '+' : '-'}$${t.amt}
+                    </td>
+                    <td class="admin-ctrl">
+                        <button onclick="rm(${t.id})" style="color:red; cursor:pointer; background:none; border:none;">&times;</button>
+                    </td>
+                </tr>`;
+            }
+        });
+
+        list.innerHTML = html || '<tr><td colspan="5" style="text-align:center">No records.</td></tr>';
+        document.getElementById('bal').innerText = `$${(totalIn - totalOut).toLocaleString()}`;
+        document.getElementById('inc').innerText = `+$${totalIn.toLocaleString()}`;
+        document.getElementById('exp').innerText = `-$${totalOut.toLocaleString()}`;
+        
+        genInsights(totalOut);
+    }
+
+    function genInsights(out) {
+        const area = document.getElementById('bars');
+        area.innerHTML = '';
+        for(let i=0; i<8; i++) {
+            const h = Math.floor(Math.random() * 80) + 10;
+            area.innerHTML += `<div class="bar" style="height:${h}%"></div>`;
+        }
+        
+        document.getElementById('insightTxt').innerHTML = out > 1000 
+            ? "Your spending is high this month. Consider cutting down on <b>Housing</b> or <b>Food</b> categories." 
+            : "Spending is within healthy limits. You've saved more than 20% of your income.";
+    }
+
+    window.addNew = () => {
+        const name = prompt("Entry Name?");
+        if(!name) return;
+        const amount = parseFloat(prompt("Amount?")) || 0;
+        
+        db.push({
+            id: Date.now(),
+            d: new Date().toISOString().split('T')[0],
+            n: name,
+            cat: 'Misc',
+            amt: amount,
+            type: amount > 100 ? 'in' : 'out' 
+        });
+        refreshUI();
+    };
+
+    window.rm = (id) => {
+        db = db.filter(x => x.id !== id);
+        refreshUI();
+    };
+
+    refreshUI();
+</script>
+</body>
+</html>
